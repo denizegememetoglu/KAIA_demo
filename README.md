@@ -53,6 +53,19 @@ Once the services are running, you can access the web interface by navigating to
 
 You can log in as either a student or an instructor to see the different views.
 
+### Instructor Features
+- **Analytics Dashboard**: View platform usage statistics, user activity, and course metrics
+- **Persona Configuration**: Manage AI assistant personalities for different courses
+- **Document Management**: Upload and manage course materials
+- **Course Objectives**: Set learning goals for each course
+- **Admin Panel**: User management, ethics alerts monitoring, system administration
+- **Ethics Engine**: Academic integrity monitoring and cheating detection
+
+### Student Features
+- **Progress Dashboard**: Track learning progress, questions asked, chat sessions
+- **Personalized Learning**: Adaptive AI responses based on course objectives
+- **Real-time Feedback**: Instant responses with ethical content filtering
+
 ## Managing the Application
 
 Here are the common commands for managing the application services:

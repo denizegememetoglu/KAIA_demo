@@ -1,0 +1,233 @@
+{% extends "base.html" %}
+
+{% block title %}Course Objectives - {{ course.name }}{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gray-100">
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-200 sticky top-0 z-40">
+        <div class="flex items-center justify-between px-4 py-4">
+            <div class="flex items-center gap-4">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 hover:bg-gray-100 rounded-lg">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                    </svg>
+                </button>
+                <div>
+                    <h1 class="text-xl font-semibold text-gray-900">{{ course.name }}</h1>
+                    <p class="text-sm text-gray-600">Kurs Hedefleri Yönetimi</p>
+                </div>
+            </div>
+            <form method="POST" action="/logout">
+                <button type="submit" class="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg">
+                    Logout
+                </button>
+            </form>
+        </div>
+    </header>
+
+    <div class="flex">
+        <!-- Sidebar -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-30 w-64 bg-white border-r border-gray-200 transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-300 mt-[65px]">
+            <nav class="p-4 space-y-2">
+                <a href="/dashboard" class="flex items-center gap-3 px-4 py-3 text-gray-700 rounded-lg hover:bg-gray-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                    <span>Dashboard</span>
+                </a>
+                <a href="/courses" class="flex items-center gap-3 px-4 py-3 text-gray-900 bg-gray-100 rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    <span>Courses</span>
+                </a>
+                <a href="/calendar" class="flex items-center gap-3 px-4 py-3 text-gray-700 rounded-lg hover:bg-gray-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                    <span>Calendar</span>
+                </a>
+                <a href="/assignments" class="flex items-center gap-3 px-4 py-3 text-gray-700 rounded-lg hover:bg-gray-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    <span>Assignments</span>
+                </a>
+                <a href="/grades" class="flex items-center gap-3 px-4 py-3 text-gray-700 rounded-lg hover:bg-gray-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                    <span>Grades</span>
+                </a>
+                {% if request.session.get("user", {}).get("type") == "instructor" %}
+                <a href="/analytics" class="flex items-center gap-3 px-4 py-3 text-gray-700 rounded-lg hover:bg-gray-100">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    <span>Analytics</span>
+                </a>
+                {% if request.session.get("user", {}).get("type") == "admin" %}
+                <a href="/admin" class="flex items-center gap-3 px-4 py-3 {% if active_tab == 'admin' %}text-gray-900 bg-gray-100{% else %}text-gray-700 hover:bg-gray-100{% endif %} rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    <span>Admin Panel</span>
+                </a>
+                {% endif %}
+                {% endif %}
+                <a href="/persona-config" class="flex items-center gap-3 px-4 py-3 {% if active_tab == 'persona-config' %}text-gray-900 bg-gray-100{% else %}text-gray-700 hover:bg-gray-100{% endif %} rounded-lg">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    <span>Persona Config</span>
+                </a>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 lg:ml-0 w-full">
+            <div class="p-4 sm:p-6">
+                <div class="max-w-4xl mx-auto">
+                    <div class="bg-white rounded-lg shadow mb-6">
+                        <div class="px-6 py-4 border-b border-gray-200">
+                            <h2 class="text-lg font-medium text-gray-900">Kurs Hedefleri</h2>
+                            <p class="text-sm text-gray-600">Bu kursun öğrenme hedeflerini tanımlayın</p>
+                        </div>
+                        <div class="p-6">
+                            <form id="objectivesForm" class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        Kurs Hedefleri
+                                    </label>
+                                    <textarea
+                                        id="objectivesText"
+                                        name="objectives"
+                                        rows="8"
+                                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                        placeholder="Bu kursta öğrenciler şunları öğrenecek:
+
+• Temel kavramları anlayacak
+• Pratik problemleri çözecek
+• Kendi projelerini geliştirecek
+• ...">${{ objectives or "" }}</textarea>
+                                </div>
+                                <div class="flex justify-end gap-3">
+                                    <button type="button" id="previewBtn" class="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200">
+                                        👁️ Önizleme
+                                    </button>
+                                    <button type="submit" class="px-6 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600">
+                                        💾 Kaydet
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+
+                    <!-- Preview Modal -->
+                    <div id="previewModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+                        <div class="flex items-center justify-center min-h-screen p-4">
+                            <div class="bg-white rounded-lg max-w-2xl w-full max-h-96 overflow-y-auto">
+                                <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
+                                    <h3 class="text-lg font-medium text-gray-900">Hedefler Önizlemesi</h3>
+                                    <button id="closePreview" class="text-gray-400 hover:text-gray-600">
+                                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div id="previewContent" class="p-6 prose max-w-none">
+                                    <!-- Preview content will be inserted here -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Mobile overlay -->
+    <div id="overlay" class="fixed inset-0 bg-black/50 z-20 lg:hidden hidden" onclick="toggleSidebar()"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Sidebar toggle functionality
+function toggleSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const overlay = document.getElementById('overlay');
+    sidebar.classList.toggle('-translate-x-full');
+    overlay.classList.toggle('hidden');
+}
+
+// Form submission
+document.getElementById('objectivesForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const formData = new FormData(e.target);
+    const objectives = formData.get('objectives');
+
+    try {
+        const response = await fetch(`/course/{{ course.id }}/objectives`, {
+            method: 'POST',
+            body: formData
+        });
+
+        if (response.ok) {
+            alert('✅ Kurs hedefleri başarıyla kaydedildi!');
+        } else {
+            alert('❌ Kaydetme sırasında hata oluştu.');
+        }
+    } catch (error) {
+        console.error('Error:', error);
+        alert('❌ Bağlantı hatası.');
+    }
+});
+
+// Preview functionality
+document.getElementById('previewBtn').addEventListener('click', () => {
+    const objectivesText = document.getElementById('objectivesText').value;
+    const previewContent = document.getElementById('previewContent');
+
+    if (!objectivesText.trim()) {
+        previewContent.innerHTML = '<p class="text-gray-500 italic">Henüz hedef girilmemiş...</p>';
+    } else {
+        // Convert line breaks to HTML
+        const htmlContent = objectivesText
+            .split('\n')
+            .map(line => line.trim() ? `<p>${line}</p>` : '<br>')
+            .join('');
+        previewContent.innerHTML = htmlContent;
+    }
+
+    document.getElementById('previewModal').classList.remove('hidden');
+});
+
+// Close preview
+document.getElementById('closePreview').addEventListener('click', () => {
+    document.getElementById('previewModal').classList.add('hidden');
+});
+
+// Close modal when clicking outside
+document.getElementById('previewModal').addEventListener('click', (e) => {
+    if (e.target === document.getElementById('previewModal')) {
+        document.getElementById('previewModal').classList.add('hidden');
+    }
+});
+
+// Prevent automatic scrolling on page load
+if ('scrollRestoration' in history) {
+    history.scrollRestoration = 'manual';
+}
+
+// Scroll to top on page load to prevent jumping
+window.addEventListener('load', function() {
+    setTimeout(function() {
+        window.scrollTo(0, 0);
+    }, 10);
+});
+
+// Close sidebar when clicking outside on mobile
+document.addEventListener('DOMContentLoaded', () => {
+    const overlay = document.getElementById('overlay');
+    if (overlay) {
+        overlay.addEventListener('click', toggleSidebar);
+    }
+
+    // Ensure page starts at top
+    window.scrollTo(0, 0);
+});
+</script>
+{% endblock %}
+

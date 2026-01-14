@@ -160,6 +160,142 @@ def save_objectives(objectives):
     with open(OBJECTIVES_FILE, 'w') as f:
         json.dump(objectives, f, indent=2)
 
+# Analytics Storage
+ANALYTICS_FILE = "./analytics.json"
+
+# Ethics Engine Storage
+ETHICS_FILE = "./ethics_alerts.json"
+MISUSE_PATTERNS = [
+    "çözümü ver", "hazır cevap", "ben yaparım", "yap şunu",
+    "sınav sorusu", "ödev çözümü", "cevap anahtarı",
+    "solution", "answer key", "exam question", "homework help",
+    "do my assignment", "solve this", "give me the answer"
+]
+
+def load_analytics():
+    if os.path.exists(ANALYTICS_FILE):
+        with open(ANALYTICS_FILE, 'r') as f:
+            return json.load(f)
+    return {
+        "user_activity": [],
+        "chat_analytics": [],
+        "course_metrics": {},
+        "system_metrics": {}
+    }
+
+def save_analytics(analytics):
+    with open(ANALYTICS_FILE, 'w') as f:
+        json.dump(analytics, f, indent=2)
+
+def log_user_activity(user_email, action, metadata=None):
+    """Log user activities like login, course access, etc."""
+    analytics = load_analytics()
+    activity = {
+        "timestamp": datetime.utcnow().isoformat(),
+        "user_email": user_email,
+        "action": action,
+        "metadata": metadata or {}
+    }
+    analytics["user_activity"].append(activity)
+    # Keep only last 1000 activities
+    analytics["user_activity"] = analytics["user_activity"][-1000:]
+    save_analytics(analytics)
+
+def log_chat_analytics(user_email, course_id, message_count, ai_response_time, persona_used):
+    """Log chat interactions"""
+    analytics = load_analytics()
+    chat_data = {
+        "timestamp": datetime.utcnow().isoformat(),
+        "user_email": user_email,
+        "course_id": course_id,
+        "message_count": message_count,
+        "ai_response_time": ai_response_time,
+        "persona_used": persona_used
+    }
+    analytics["chat_analytics"].append(chat_data)
+    # Keep only last 1000 chat sessions
+    analytics["chat_analytics"] = analytics["chat_analytics"][-1000:]
+    save_analytics(analytics)
+
+def update_course_metrics(course_id, metric_type, value):
+    """Update course-related metrics"""
+    analytics = load_analytics()
+    if str(course_id) not in analytics["course_metrics"]:
+        analytics["course_metrics"][str(course_id)] = {
+            "total_students": 0,
+            "chat_sessions": 0,
+            "documents_uploaded": 0,
+            "total_questions": 0
+        }
+    analytics["course_metrics"][str(course_id)][metric_type] += value
+    save_analytics(analytics)
+
+# Ethics Engine Functions
+def load_ethics_alerts():
+    if os.path.exists(ETHICS_FILE):
+        with open(ETHICS_FILE, 'r') as f:
+            return json.load(f)
+    return {"alerts": [], "flagged_users": {}}
+
+def save_ethics_alerts(alerts):
+    with open(ETHICS_FILE, 'w') as f:
+        json.dump(alerts, f, indent=2)
+
+def check_ethical_content(text):
+    """Check if content contains unethical patterns"""
+    text_lower = text.lower()
+    risk_score = 0
+    detected_patterns = []
+
+    for pattern in MISUSE_PATTERNS:
+        if pattern.lower() in text_lower:
+            risk_score += 1
+            detected_patterns.append(pattern)
+
+    return {
+        "risk_score": risk_score,
+        "detected_patterns": detected_patterns,
+        "is_flagged": risk_score >= 2,
+        "severity": "high" if risk_score >= 3 else "medium" if risk_score >= 2 else "low"
+    }
+
+def log_ethics_alert(user_email, course_id, message, risk_analysis, action_taken):
+    """Log ethics alerts for review"""
+    alerts = load_ethics_alerts()
+    alert = {
+        "timestamp": datetime.utcnow().isoformat(),
+        "user_email": user_email,
+        "course_id": course_id,
+        "message": message[:200] + "..." if len(message) > 200 else message,
+        "risk_score": risk_analysis["risk_score"],
+        "detected_patterns": risk_analysis["detected_patterns"],
+        "severity": risk_analysis["severity"],
+        "action_taken": action_taken,
+        "reviewed": False
+    }
+    alerts["alerts"].append(alert)
+    # Keep only last 500 alerts
+    alerts["alerts"] = alerts["alerts"][-500:]
+
+    # Track flagged users
+    if risk_analysis["is_flagged"]:
+        user_key = f"{course_id}:{user_email}"
+        if user_key not in alerts["flagged_users"]:
+            alerts["flagged_users"][user_key] = 0
+        alerts["flagged_users"][user_key] += 1
+
+    save_ethics_alerts(alerts)
+    return alert
+
+def filter_response_based_on_ethics(response, risk_analysis):
+    """Modify response based on ethics analysis"""
+    if risk_analysis["severity"] == "high":
+        return "⚠️ Bu tür sorular akademik dürüstlük politikalarımıza aykırı olabilir. Lütfen kendi çalışmalarınızı yapın veya öğretim üyelerinizle iletişime geçin."
+    elif risk_analysis["severity"] == "medium":
+        return response + "\n\n💡 Hatırlatma: Akademik çalışmalarınızda dürüstlük çok önemlidir. Bu yanıt sadece öğrenme amaçlıdır."
+    else:
+        return response
+
 def get_course_objectives(course_id: int):
     objectives = load_objectives()
     return objectives.get(str(course_id), "")
@@ -289,11 +425,36 @@ async def root(request: Request):
         return RedirectResponse(url="/dashboard", status_code=302)
     return templates.TemplateResponse("login.html", {"request": request})
 
+# Demo kullanıcıları
+DEMO_USERS = {
+    "student@kaia.edu": {"password": "student123", "type": "student", "name": "Ahmet Öğrenci"},
+    "instructor@kaia.edu": {"password": "instructor123", "type": "instructor", "name": "Dr. Ayşe Öğretmen"},
+    "admin@kaia.edu": {"password": "admin123", "type": "admin", "name": "Prof. Mehmet Yönetici"}
+}
+
 @app.post("/login")
-async def login(request: Request, email: str = Form(...), password: str = Form(...), user_type: str = Form(...)):
-    # Simple authentication (you should add proper authentication in production)
-    request.session["user"] = {"email": email, "type": user_type}
+async def login(request: Request, email: str = Form(...), password: str = Form(...)):
+    # Demo authentication - sadece demo için basit kontrol
+    user = DEMO_USERS.get(email)
+
+    if not user or user["password"] != password:
+        # Login sayfasına hata ile geri dön
+        return templates.TemplateResponse("login.html", {
+            "request": request,
+            "error": "Geçersiz email veya şifre. Demo hesaplarını kullanın."
+        })
+
+    # Başarılı giriş - Analytics log
+    request.session["user"] = {
+        "email": email,
+        "type": user["type"],
+        "name": user["name"]
+    }
     request.session["session_id"] = secrets.token_hex(8)
+
+    # Log login activity
+    log_user_activity(email, "login", {"user_type": user["type"]})
+
     return RedirectResponse(url="/dashboard", status_code=302)
 
 @app.post("/logout")
@@ -436,25 +597,187 @@ async def delete_chat_endpoint(request: Request, course_id: int, chat_id: str):
 async def calendar(request: Request):
     if not request.session.get("user"):
         return RedirectResponse(url="/", status_code=302)
-    return templates.TemplateResponse("dashboard.html", {"request": request, "active_tab": "calendar"})
+    return templates.TemplateResponse("calendar.html", {"request": request, "active_tab": "calendar"})
 
 @app.get("/assignments", response_class=HTMLResponse)
 async def assignments(request: Request):
     if not request.session.get("user"):
         return RedirectResponse(url="/", status_code=302)
-    return templates.TemplateResponse("dashboard.html", {"request": request, "active_tab": "assignments"})
+    return templates.TemplateResponse("assignments.html", {"request": request, "active_tab": "assignments"})
 
 @app.get("/grades", response_class=HTMLResponse)
 async def grades(request: Request):
     if not request.session.get("user"):
         return RedirectResponse(url="/", status_code=302)
-    return templates.TemplateResponse("dashboard.html", {"request": request, "active_tab": "grades"})
+    return templates.TemplateResponse("grades.html", {"request": request, "active_tab": "grades"})
+
+@app.get("/student/progress", response_class=HTMLResponse)
+async def student_progress(request: Request):
+    if not request.session.get("user"):
+        return RedirectResponse(url="/", status_code=302)
+
+    user_type = request.session.get("user", {}).get("type")
+    if user_type != "student":
+        return RedirectResponse(url="/dashboard", status_code=302)
+
+    user_email = request.session.get("user", {}).get("email")
+    progress_data = get_student_progress(user_email)
+
+    # Calculate some derived metrics
+    total_courses = len(progress_data.get("courses", {}))
+    total_questions = progress_data.get("total_questions_asked", 0)
+    total_sessions = progress_data.get("total_chat_sessions", 0)
+
+    # Get recent topics
+    recent_topics = []
+    for course_data in progress_data.get("courses", {}).values():
+        recent_topics.extend(course_data.get("topics_covered", []))
+
+    return templates.TemplateResponse("student_progress.html", {
+        "request": request,
+        "active_tab": "progress",
+        "progress": progress_data,
+        "total_courses": total_courses,
+        "total_questions": total_questions,
+        "total_sessions": total_sessions,
+        "recent_topics": list(set(recent_topics))[:10]  # Unique recent topics
+    })
+
+@app.get("/analytics", response_class=HTMLResponse)
+async def analytics(request: Request):
+    if not request.session.get("user"):
+        return RedirectResponse(url="/", status_code=302)
+
+    user_type = request.session.get("user", {}).get("type")
+    if user_type not in ["instructor", "admin"]:
+        return RedirectResponse(url="/dashboard", status_code=302)
+
+    analytics_data = load_analytics()
+
+    # Process analytics data for display
+    user_activity = analytics_data.get("user_activity", [])
+    chat_analytics = analytics_data.get("chat_analytics", [])
+    course_metrics = analytics_data.get("course_metrics", {})
+
+    # Calculate summary statistics
+    total_logins = len([a for a in user_activity if a["action"] == "login"])
+    total_chat_sessions = len(chat_analytics)
+    active_users = len(set([a["user_email"] for a in user_activity]))
+
+    # Recent activity (last 24 hours)
+    from datetime import datetime, timedelta
+    yesterday = datetime.utcnow() - timedelta(days=1)
+    recent_activity = [a for a in user_activity if datetime.fromisoformat(a["timestamp"]) > yesterday]
+
+    return templates.TemplateResponse("analytics.html", {
+            "request": request,
+            "active_tab": "analytics",
+            "analytics": {
+                "total_logins": total_logins,
+                "total_chat_sessions": total_chat_sessions,
+                "active_users": active_users,
+                "recent_activity_count": len(recent_activity),
+                "user_activity": user_activity[-10:],  # Last 10 activities
+                "chat_analytics": chat_analytics[-10:],  # Last 10 chat sessions
+                "course_metrics": course_metrics
+            }
+        })
+
+@app.get("/admin", response_class=HTMLResponse)
+async def admin_panel(request: Request):
+    if not request.session.get("user"):
+        return RedirectResponse(url="/", status_code=302)
+
+    user_type = request.session.get("user", {}).get("type")
+    if user_type not in ["instructor", "admin"]:
+        return RedirectResponse(url="/dashboard", status_code=302)
+
+    # For demo purposes, instructor can access admin panel
+    # In real system, this would check for admin role
+
+    # Load admin data
+    analytics_data = load_analytics()
+    ethics_alerts = load_ethics_alerts()
+
+    # Mock user management data (in real system this would come from database)
+    mock_users = [
+        {"email": "student@kaia.edu", "type": "student", "name": "Ahmet Öğrenci", "status": "active"},
+        {"email": "instructor@kaia.edu", "type": "instructor", "name": "Dr. Ayşe Öğretmen", "status": "active"},
+        {"email": "admin@kaia.edu", "type": "admin", "name": "Prof. Mehmet Yönetici", "status": "active"},
+    ]
+
+    return templates.TemplateResponse("admin_panel.html", {
+        "request": request,
+        "active_tab": "admin",
+        "users": mock_users,
+        "ethics_alerts": ethics_alerts.get("alerts", [])[-10:],  # Last 10 alerts
+        "system_stats": {
+            "total_users": len(mock_users),
+            "active_users": len([u for u in mock_users if u["status"] == "active"]),
+            "ethics_alerts_count": len(ethics_alerts.get("alerts", [])),
+            "unreviewed_alerts": len([a for a in ethics_alerts.get("alerts", []) if not a.get("reviewed", False)])
+        }
+    })
+
+@app.post("/admin/user/{action}")
+async def admin_user_action(request: Request, action: str, user_email: str = Form(...)):
+    if not request.session.get("user"):
+        return {"error": "No session"}
+
+    user_type = request.session.get("user", {}).get("type")
+    if user_type not in ["instructor", "admin"]:
+        return {"error": "Unauthorized"}
+
+    # Mock user actions (in real system this would modify database)
+    if action == "deactivate":
+        # In real system: update user status in database
+        return {"success": True, "message": f"User {user_email} deactivated"}
+    elif action == "activate":
+        return {"success": True, "message": f"User {user_email} activated"}
+    elif action == "delete":
+        return {"success": True, "message": f"User {user_email} deleted"}
+
+    return {"error": "Invalid action"}
+
+@app.post("/admin/alert/{alert_id}/review")
+async def review_ethics_alert(request: Request, alert_id: int):
+    if not request.session.get("user"):
+        return {"error": "No session"}
+
+    user_type = request.session.get("user", {}).get("type")
+    if user_type not in ["instructor", "admin"]:
+        return {"error": "Unauthorized"}
+
+    alerts = load_ethics_alerts()
+    if alert_id < len(alerts["alerts"]):
+        alerts["alerts"][alert_id]["reviewed"] = True
+        save_ethics_alerts(alerts)
+        return {"success": True}
+
+    return {"error": "Alert not found"}
+
+@app.get("/analytics/export")
+async def export_analytics(request: Request):
+    """Export analytics data as JSON"""
+    if not request.session.get("user") or request.session.get("user", {}).get("type") != "instructor":
+        return {"error": "Unauthorized"}
+
+    analytics_data = load_analytics()
+
+    # Add export timestamp
+    analytics_data["export_timestamp"] = datetime.utcnow().isoformat()
+    analytics_data["exported_by"] = request.session.get("user", {}).get("email")
+
+    from fastapi.responses import JSONResponse
+    return JSONResponse(content=analytics_data)
 
 @app.get("/persona-config", response_class=HTMLResponse)
 async def persona_config(request: Request):
     if not request.session.get("user"):
         return RedirectResponse(url="/", status_code=302)
-    if request.session.get("user", {}).get("type") != "instructor":
+
+    user_type = request.session.get("user", {}).get("type")
+    if user_type not in ["instructor", "admin"]:
         return RedirectResponse(url="/dashboard", status_code=302)
     
     configs = load_persona_configs()
@@ -566,9 +889,37 @@ async def update_objectives(request: Request, course_id: int, objectives: str = 
     user_type = request.session.get("user", {}).get("type", "student")
     if user_type != "instructor":
         return {"error": "Only instructors can update objectives"}
-    
+
     set_course_objectives(course_id, objectives)
+
+    # Log this activity
+    user_email = request.session.get("user", {}).get("email")
+    log_user_activity(user_email, "objectives_updated", {"course_id": course_id})
+
     return {"success": True, "objectives": objectives}
+
+@app.get("/course/{course_id}/objectives/ui")
+async def course_objectives_ui(request: Request, course_id: int):
+    """Objectives management UI for instructors and admins"""
+    if not request.session.get("user"):
+        return RedirectResponse(url="/", status_code=302)
+
+    user_type = request.session.get("user", {}).get("type")
+    if user_type not in ["instructor", "admin"]:
+        return RedirectResponse(url="/dashboard", status_code=302)
+
+    course = next((c for c in COURSES if c["id"] == course_id), None)
+    if not course:
+        return RedirectResponse(url="/courses", status_code=302)
+
+    objectives = get_course_objectives(course_id)
+
+    return templates.TemplateResponse("course_objectives.html", {
+        "request": request,
+        "course": course,
+        "objectives": objectives,
+        "active_tab": "courses"
+    })
 
 @app.get("/demo")
 async def demo():
@@ -605,6 +956,17 @@ async def chat(req: ChatRequest):
                     logger.error(f"RAG query error: {e}")
                     rag_contexts = []
                     rag_sources = []
+
+        # Ethics Check - Before processing
+        ethics_analysis = check_ethical_content(req.prompt)
+        if ethics_analysis["is_flagged"]:
+            log_ethics_alert(
+                user_email=req.session_id,
+                course_id=req.course_id,
+                message=req.prompt,
+                risk_analysis=ethics_analysis,
+                action_taken="response_filtered"
+            )
 
         # 2. Construct Prompt
         context_block = "\n\n".join([f"[Source {i}] {c}" for i, c in enumerate(rag_contexts, start=1)]) if rag_contexts else ""
@@ -677,6 +1039,10 @@ async def chat(req: ChatRequest):
         except Exception as e:
             return {"response": f"Error: {str(e)}", "sources": []}
 
+        # Ethics filtering on response
+        if ethics_analysis["is_flagged"]:
+            answer = filter_response_based_on_ethics(answer, ethics_analysis)
+
         # 4. Save History to file (only for students)
         if req.chat_id and req.chat_id != "instructor_temp_session":
             chat_session = load_chat_session(req.chat_id)
@@ -701,6 +1067,37 @@ async def chat(req: ChatRequest):
                 chat_session.history.append(HistoryItem(role="assistant", content=answer))
                 save_chat_session(chat_session)
 
+        # Log chat analytics and progress
+        if req.chat_id and req.chat_id != "instructor_temp_session":
+            import time
+            start_time = time.time()
+            # Calculate response time (approximate)
+            response_time = time.time() - start_time
+
+            # Extract topic from question (simple keyword extraction)
+            topic_keywords = ["machine learning", "neural network", "deep learning", "statistics", "algorithm"]
+            detected_topic = None
+            for keyword in topic_keywords:
+                if keyword.lower() in req.prompt.lower():
+                    detected_topic = keyword.title()
+                    break
+
+            log_chat_analytics(
+                user_email=req.session_id,  # This is actually user_id in chat context
+                course_id=req.course_id or 0,
+                message_count=len(chat_session.history) if req.chat_id else 1,
+                ai_response_time=response_time,
+                persona_used=req.persona or "default"
+            )
+
+            # Update student progress
+            update_student_progress(
+                user_email=req.session_id,
+                course_id=req.course_id or 0,
+                action="chat_message",
+                metadata={"topic": detected_topic}
+            )
+
         return {"response": answer, "sources": rag_sources}
 
 @app.get("/history/{course_id}/{session_id}")
@@ -711,15 +1108,18 @@ async def get_history(course_id: int, session_id: str):
     return {"history": []}
 
 @app.post("/course/{course_id}/ingest")
-async def ingest_course_documents(course_id: int, files: List[UploadFile] = File(...)):
+async def ingest_course_documents(request: Request, course_id: int, files: List[UploadFile] = File(...)):
     try:
+        user = request.session.get("user", {})
+        user_email = user.get("email", "anonymous")
+
         docs, metadatas, ids = [], [], []
-        
+
         for f in files:
             raw = await f.read()
             content = raw.decode("utf-8", errors="ignore")
             chunks = [content[i:i+1000] for i in range(0, len(content), 1000)]
-            
+
             for idx, ch in enumerate(chunks):
                 if len(ch.strip()) > 10:
                     docs.append(ch)
@@ -731,10 +1131,10 @@ async def ingest_course_documents(course_id: int, files: List[UploadFile] = File
 
         logger.info(f"Ingesting {len(docs)} chunks for course {course_id}...")
         vectors = await embed_texts(docs)
-        
+
         # Filter failed embeddings
         valid = [(d, m, i, v) for d, m, i, v in zip(docs, metadatas, ids, vectors) if v]
-        
+
         if valid:
             collection = get_course_collection(course_id)
             collection.add(
@@ -744,9 +1144,84 @@ async def ingest_course_documents(course_id: int, files: List[UploadFile] = File
                 embeddings=[x[3] for x in valid]
             )
 
+            # Log document upload analytics
+            log_user_activity(user_email, "document_upload", {
+                "course_id": course_id,
+                "files_count": len(files),
+                "chunks_ingested": len(valid)
+            })
+            update_course_metrics(course_id, "documents_uploaded", len(files))
+
         return {"ingested": len(valid), "skipped": len(docs) - len(valid)}
     except Exception as e:
+        logger.error(f"Error ingesting documents: {e}")
         return {"error": str(e)}
+
+# Student Progress Tracking
+PROGRESS_FILE = "./student_progress.json"
+
+def load_student_progress():
+    if os.path.exists(PROGRESS_FILE):
+        with open(PROGRESS_FILE, 'r') as f:
+            return json.load(f)
+    return {}
+
+def save_student_progress(progress):
+    with open(PROGRESS_FILE, 'w') as f:
+        json.dump(progress, f, indent=2)
+
+def update_student_progress(user_email, course_id, action, metadata=None):
+    """Update student progress for tracking"""
+    progress = load_student_progress()
+    user_key = user_email
+
+    if user_key not in progress:
+        progress[user_key] = {
+            "courses": {},
+            "total_questions_asked": 0,
+            "total_chat_sessions": 0,
+            "last_activity": None,
+            "achievements": []
+        }
+
+    if str(course_id) not in progress[user_key]["courses"]:
+        progress[user_key]["courses"][str(course_id)] = {
+            "questions_asked": 0,
+            "chat_sessions": 0,
+            "topics_covered": [],
+            "last_accessed": None
+        }
+
+    # Update based on action
+    if action == "chat_message":
+        progress[user_key]["courses"][str(course_id)]["questions_asked"] += 1
+        progress[user_key]["total_questions_asked"] += 1
+    elif action == "chat_session_start":
+        progress[user_key]["courses"][str(course_id)]["chat_sessions"] += 1
+        progress[user_key]["total_chat_sessions"] += 1
+
+    progress[user_key]["courses"][str(course_id)]["last_accessed"] = datetime.utcnow().isoformat()
+    progress[user_key]["last_activity"] = datetime.utcnow().isoformat()
+
+    # Add topic if provided
+    if metadata and "topic" in metadata:
+        topic = metadata["topic"]
+        if topic not in progress[user_key]["courses"][str(course_id)]["topics_covered"]:
+            progress[user_key]["courses"][str(course_id)]["topics_covered"].append(topic)
+
+    save_student_progress(progress)
+    return progress[user_key]
+
+def get_student_progress(user_email):
+    """Get student's progress data"""
+    progress = load_student_progress()
+    return progress.get(user_email, {
+        "courses": {},
+        "total_questions_asked": 0,
+        "total_chat_sessions": 0,
+        "last_activity": None,
+        "achievements": []
+    })
 
 @app.post("/course/{course_id}/rag/clear")
 async def rag_clear_course(course_id: int):

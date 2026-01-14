@@ -1,0 +1,39 @@
+{
+  "user_activity": [
+    {
+      "timestamp": "2026-01-13T19:59:27.091305",
+      "user_email": "student@kaia.edu",
+      "action": "login",
+      "metadata": {
+        "user_type": "student"
+      }
+    },
+    {
+      "timestamp": "2026-01-13T20:00:14.262650",
+      "user_email": "instructor@kaia.edu",
+      "action": "login",
+      "metadata": {
+        "user_type": "instructor"
+      }
+    },
+    {
+      "timestamp": "2026-01-13T20:00:58.720570",
+      "user_email": "admin@kaia.edu",
+      "action": "login",
+      "metadata": {
+        "user_type": "instructor"
+      }
+    },
+    {
+      "timestamp": "2026-01-13T20:04:26.576509",
+      "user_email": "student@kaia.edu",
+      "action": "login",
+      "metadata": {
+        "user_type": "student"
+      }
+    }
+  ],
+  "chat_analytics": [],
+  "course_metrics": {},
+  "system_metrics": {}
+}
