@@ -120,3 +120,4 @@ try:
     server.serve_forever()
 except KeyboardInterrupt:
     print("\n👋 Server stopped")
+
